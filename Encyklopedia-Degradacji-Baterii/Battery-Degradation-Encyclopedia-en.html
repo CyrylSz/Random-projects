@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battery Encyclopedia: Degradation Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Dark Mode / Storm Theme */
+            --primary: #3b82f6;       /* Light blue */
+            --primary-glow: rgba(59, 130, 246, 0.5);
+            --bg-gradient-start: #0f172a; /* Dark navy */
+            --bg-gradient-end: #020617;   /* Almost black */
+            
+            /* Glassmorphism Variables */
+            --card-bg: rgba(30, 41, 59, 0.75); /* Semi-transparent */
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #eab308;
+
+            /* Niche Section */
+            --exotic-bg: rgba(15, 23, 42, 0.6);
+            --exotic-border: #334155;
+            --exotic-accent: #a855f7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(to bottom, var(--bg-gradient-start), var(--bg-gradient-end));
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- BACKGROUND CANVAS (Generated Lightning) --- */
+        #stormCanvas {
+            position: fixed;
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            pointer-events: none;
+            z-index: -1; /* Underneath */
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 25px;
+            align-items: start;
+            z-index: 1;
+        }
+
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        /* Common Card Elements (Glassmorphism) */
+        header, .sidebar, .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            color: var(--text-main);
+            box-sizing: border-box;
+            overflow: hidden; 
+        }
+
+        /* Header */
+        header {
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 25px;
+            padding: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            box-sizing: border-box;
+        }
+
+        h1 { 
+            margin: 0; 
+            font-size: 1.6rem; 
+            color: white;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .subtitle { font-size: 0.95rem; color: var(--text-muted); margin-top: 6px; }
+
+        .search-box {
+            position: relative;
+            width: 320px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 12px 15px;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: rgba(15, 23, 42, 0.6);
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s;
+            box-sizing: border-box; 
+        }
+        .search-box input:focus { 
+            outline: none; 
+            border-color: var(--primary); 
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+        .search-box input::placeholder { color: #64748b; }
+
+        /* Sidebar (Menu) */
+        .sidebar {
+            padding: 20px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .category-header {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #ffffff;
+            margin: 25px 0 12px 0;
+            padding: 8px 12px;
+            font-weight: 800;
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.2), transparent);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 8px 8px 0;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        
+        .category-header:first-of-type { margin-top: 0; }
+
+        .nav-btn {
+            width: 100%;
+            text-align: left;
+            padding: 12px 16px;
+            margin-bottom: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+            box-sizing: border-box;
+        }
+
+        .nav-btn:hover { 
+            background: rgba(255, 255, 255, 0.05); 
+            color: white; 
+            border-color: rgba(255,255,255,0.1);
+        }
+        
+        .nav-btn.active {
+            background: linear-gradient(90deg, var(--primary), #2563eb);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px var(--primary-glow);
+            font-weight: 700;
+        }
+
+        .share-badge {
+            font-size: 0.75rem;
+            background: rgba(0,0,0,0.3);
+            padding: 3px 8px;
+            border-radius: 6px;
+            color: #e2e8f0;
+        }
+        .nav-btn.active .share-badge { background: rgba(255,255,255,0.25); color: white; }
+
+        /* === EXOTIC SECTION === */
+        details.exotic-zone {
+            margin-top: 25px;
+            border-top: 1px solid var(--exotic-border);
+            padding-top: 20px;
+        }
+
+        details.exotic-zone summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 12px;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--exotic-border);
+            border-radius: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s;
+            box-sizing: border-box;
+        }
+        details.exotic-zone summary:hover { 
+            background: rgba(124, 58, 237, 0.1); 
+            color: var(--exotic-accent); 
+            border-color: var(--exotic-accent);
+        }
+        details.exotic-zone summary::-webkit-details-marker { display: none; }
+        details.exotic-zone summary::after { content: '+'; font-size: 1.2rem; font-weight: 400; }
+        details.exotic-zone[open] summary::after { content: '-'; }
+
+        .exotic-content {
+            padding: 15px 5px;
+            font-size: 0.85rem;
+        }
+        
+        .exotic-group-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--exotic-accent);
+            font-weight: 800;
+            margin: 15px 0 8px 0;
+            border-bottom: 1px solid var(--exotic-border);
+            padding-bottom: 4px;
+            letter-spacing: 1px;
+        }
+
+        .exotic-item {
+            margin-bottom: 12px;
+            padding: 10px;
+            background: var(--exotic-bg);
+            border-radius: 8px;
+            border-left: 3px solid #64748b;
+        }
+        .exotic-item strong { display: block; color: #e2e8f0; margin-bottom: 4px; font-size: 0.9rem; }
+        .exotic-item span { color: #94a3b8; line-height: 1.5; display: block; }
+        .exotic-perc { 
+            float: right; 
+            font-size: 0.7rem; 
+            background: rgba(0,0,0,0.3); 
+            padding: 2px 6px; 
+            border-radius: 4px; 
+            color: #cbd5e1; 
+            font-family: monospace;
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            min-width: 0; 
+            width: 100%;
+        }
+
+        /* Entrance Animation - CENTERED */
+        @keyframes slideInCenter {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-enter {
+            animation: slideInCenter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        .card { 
+            padding: 30px; 
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .chart-header {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--card-border);
+        }
+        .tech-title { font-size: 1.8rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 15px; color: white; }
+        .tech-tag { 
+            font-size: 0.75rem; 
+            padding: 5px 10px; 
+            border-radius: 20px; 
+            font-weight: 700; 
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .tag-sec { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .tag-prim { background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.4); }
+
+        .chart-container {
+            position: relative;
+            height: 380px;
+            width: 100%;
+            min-width: 0;
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .info-box {
+            margin-top: 25px;
+            background: rgba(234, 179, 8, 0.1); /* Yellow tint */
+            border-left: 4px solid var(--warning);
+            padding: 20px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: #e2e8f0;
+        }
+        .info-box strong { color: var(--warning); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px; }
+
+        .scientific-note {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: #64748b;
+            font-style: italic;
+            border-top: 1px dashed var(--card-border);
+            padding-top: 10px;
+        }
+
+        /* FILTERS AND APP LIST */
+        .filters-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .filter-btn {
+            font-size: 0.75rem;
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            background: rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .filter-btn:hover { border-color: white; color: white; background: rgba(255,255,255,0.1); }
+        .filter-btn.active { 
+            background: white; 
+            color: #0f172a; 
+            border-color: white; 
+            box-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .filter-btn.dimmed { opacity: 0.3; pointer-events: none; border-style: dashed; }
+
+        .app-list { display: flex; flex-direction: column; gap: 12px; }
+        
+        .app-item {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 20px;
+            padding: 15px;
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.2s;
+            box-sizing: border-box;
+        }
+        .app-item:hover { transform: translateX(5px); background: rgba(15, 23, 42, 0.6); }
+
+        .app-cat { font-weight: 700; font-size: 0.9rem; color: #cbd5e1; }
+        .app-role { font-size: 0.7rem; text-transform: uppercase; color: var(--primary); font-weight: 700; margin-top: 4px; }
+        .app-details { font-size: 0.95rem; color: #94a3b8; margin-bottom: 4px; }
+        .app-examples { display: block; margin-top: 6px; font-weight: 600; color: #e2e8f0; font-size: 0.85rem; font-family: monospace; }
+
+        @media (max-width: 600px) { .app-item { grid-template-columns: 1fr; gap: 8px; } }
+        
+        .highlight { 
+            background: rgba(234, 179, 8, 0.15) !important; 
+            border: 1px solid var(--warning) !important;
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="stormCanvas"></canvas>
+
+    <header>
+        <div>
+            <h1>⚡ Battery Degradation Encyclopedia</h1>
+            <div class="subtitle">Electrochemical Analysis: State of Charge (SoC) vs Cell Stress</div>
+        </div>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Search (e.g. S22, TV, Forklifts)...">
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="sidebar" id="sidebarMenu">
+            </div>
+
+        <div class="main-content" id="mainContentArea">
+            
+            <div class="card">
+                <div class="chart-header">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <h2 class="tech-title">
+                            <span id="techTitle">Loading...</span>
+                            <span id="techTypeBadge" class="tech-tag"></span>
+                        </h2>
+                        <div style="text-align:right;">
+                            <span style="font-size:0.8rem; color:#64748b; text-transform:uppercase; letter-spacing:1px;">Market Share</span>
+                            <div id="techShare" style="font-size:1.5rem; font-weight:800; color:white;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+
+                <div class="info-box">
+                    <strong style="display:block; margin-bottom:8px;">💡 Characteristics:</strong>
+                    <span id="techDescription"></span>
+                </div>
+                <div class="scientific-note" id="techScience"></div>
+            </div>
+
+            <div class="card device-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <h3 style="margin:0; font-size:1.3rem; color:white;">Where is it used?</h3>
+                </div>
+                
+                <div class="filters-container" id="categoryFilters">
+                    </div>
+                <div class="app-list" id="appList">
+                    </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==================================================
+        // 1. CATEGORY DEFINITION (YOUR LIST OF 20)
+        // ==================================================
+        const CATEGORIES = {
+            1: "Smartphones / Phones",
+            2: "Laptops / Computers",
+            3: "Tablets",
+            4: "Wearables (Smartwatches)",
+            5: "TVs / Smart TV",
+            6: "Gaming Consoles",
+            7: "Audio (Headphones/Speakers)",
+            8: "Smart Home / IoT",
+            9: "Cameras",
+            10: "VR / AR",
+            11: "TV Box / Decoders",
+            12: "Automotive / EV",
+            13: "Drones",
+            14: "Peripherals (Mouse/Keyboard)",
+            15: "Medical / Wearables",
+            16: "MP3 Players / DAP",
+            17: "Appliances (Smart/Robots)",
+            18: "PC Components (BIOS)",
+            19: "Office / Industrial",
+            20: "Education / Toys"
+        };
+
+        // ==================================================
+        // 2. MAIN DATABASE
+        // ==================================================
+        
+        const database = {
+            rechargeable: [
+                {
+                    id: "li-ion",
+                    name: "Lithium-Ion (Li-Ion/Li-Po)",
+                    share: "45-50%",
+                    type: "SEC",
+                    color: "#00f0ff", /* Neon Cyan */
+                    curve: [
+                        {x: 0, y: 10.0}, {x: 10, y: 4.0}, {x: 20, y: 2.0}, {x: 30, y: 1.2},
+                        {x: 40, y: 1.0}, {x: 50, y: 1.0}, {x: 60, y: 1.2}, {x: 70, y: 2.0},
+                        {x: 80, y: 4.0}, {x: 90, y: 7.0}, {x: 100, y: 9.0}
+                    ],
+                    desc: "~100% of portable electronics. Setting a charge limit to 50–60% can realistically extend battery life up to 4 times! Cylindrical Li-Ion variants (laptops/Tesla) and flat Li-Po or Li-Ion (smartphones).",
+                    science: "Why is 0% > 100%? Deep discharge (<2.5V) leads to irreversible decomposition of the SEI (Solid Electrolyte Interphase) layer and corrosion of the copper collector. This is chemical death. At 100%, 'only' accelerated electrolyte oxidation occurs.",
+                    apps: [
+                        {c: 1, role: "Dominant Standard", d: "Flat cells (Li-Poly) built-in permanently.", e: "Apple iPhone e.g., 13/14/15, Samsung Galaxy S/A/M e.g., S21/S22/S23/S24/A54/A34/M14/M33, Xiaomi, Pixel"},
+                        {c: 2, role: "Standard", d: "Flat or cylindrical packs (18650).", e: "MacBook Pro M1/M2/M3, Dell XPS, ThinkPad"},
+                        {c: 3, role: "Standard", d: "Large flat cells.", e: "iPad, Samsung Tab, Kindle Paperwhite"},
+                        {c: 4, role: "Standard", d: "Miniature cells.", e: "Garmin Fenix 7, Apple Watch"},
+                        {c: 12, role: "EV Drive", d: "High voltage packs.", e: "Tesla Model S/X (18650), Model 3/Y (2170)"},
+                        {c: 13, role: "Exclusive", d: "High-Voltage versions (Li-HV).", e: "DJI Mini 3 / Mavic 3"},
+                        {c: 7, role: "Standard", d: "Portable audio.", e: "Sony WH-1000XM5, JBL Flip"},
+                        {c: 6, role: "Standard", d: "Portable consoles.", e: "Nintendo Switch (V1/V2/OLED)"},
+                        {c: 9, role: "Standard", d: "Dedicated batteries.", e: "GoPro Hero 10/11/12"},
+                        {c: 10, role: "Standard", d: "Other devices.", e: "Vape Pen / E-Cigarettes"}
+                    ]
+                },
+                {
+                    id: "nimh",
+                    name: "Nickel-Metal Hydride (NiMH)",
+                    share: "3-5%",
+                    type: "SEC",
+                    color: "#fb923c", /* Bright Orange */
+                    curve: [
+                        {x: 0, y: 8.0}, {x: 10, y: 3.0}, {x: 30, y: 1.5}, {x: 50, y: 1.2},
+                        {x: 80, y: 1.5}, {x: 90, y: 2.5}, {x: 100, y: 4.0}
+                    ],
+                    desc: "Classic AA/AAA rechargeables. Have a high self-discharge rate (unless LSD version - Low Self Discharge, e.g., Eneloop).",
+                    science: "Deep discharge of the entire pack risks polarity reversal of the weakest cell, permanently damaging it. Overcharging causes heat generation and pressure increase inside the cell.",
+                    apps: [
+                        {c: 14, role: "Replaceable Standard", d: "AA/AAA rechargeable batteries for peripherals.", e: "Mice/Keyboards, Panasonic Eneloop"},
+                        {c: 17, role: "Small Appliances", d: "Built-in packs.", e: "Braun Oral-B Toothbrushes, Philips Shavers"},
+                        {c: 12, role: "Hybrids (HEV)", d: "Older traction packs.", e: "Toyota Prius (Older models)"},
+                        {c: 20, role: "Hobby", d: "Modeling packs.", e: "RC Toys (Older)"},
+                        {c: 1, role: "Legacy", d: "Landline phones.", e: "DECT Cordless Phones"}
+                    ]
+                },
+                {
+                    id: "pb",
+                    name: "Lead-Acid (Pb/AGM)",
+                    share: "1-2%",
+                    type: "SEC",
+                    color: "#f8fafc", /* Pure White */
+                    curve: [
+                        {x: 0, y: 10.0}, {x: 20, y: 8.0}, {x: 40, y: 6.0}, {x: 60, y: 4.0},
+                        {x: 80, y: 2.0}, {x: 90, y: 1.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "'Heavy' technology. Used in automotive (starter) and UPS. Must be stored in a fully charged state.",
+                    science: "At low charge, lead sulfate settles on plates (crystallization), which is a difficult-to-reverse process (sulfation). 100% (Float charge) prevents this process.",
+                    apps: [
+                        {c: 12, role: "Starter (12V)", d: "Starter battery in every car.", e: "Acid, AGM, Gel"},
+                        {c: 19, role: "Backup (UPS)", d: "Power backup.", e: "APC/CyberPower Power Supplies"},
+                        {c: 8, role: "Security", d: "Alarm control panel power.", e: "Alarm Systems"},
+                        {c: 19, role: "Industrial", d: "Heavy equipment.", e: "Forklifts (Traction)"}
+                    ]
+                },
+                {
+                    id: "lfp",
+                    name: "LiFePO4 (LFP)",
+                    share: "<1%",
+                    type: "SEC",
+                    color: "#4ade80", /* Neon Green */
+                    curve: [
+                        {x: 0, y: 8.0}, {x: 10, y: 1.5}, {x: 50, y: 0.8}, {x: 90, y: 1.0}, {x: 100, y: 2.5}
+                    ],
+                    desc: "Lithium variant with lower voltage but immense lifespan (cycles > 3000). Safer (fire-retardant).",
+                    science: "The olivine structure is very thermally and chemically stable. Can be charged to 100% much more often than classic Li-Ion, though long-term storage at 100% is still not recommended.",
+                    apps: [
+                        {c: 12, role: "EV (Standard)", d: "Standard Range versions.", e: "Tesla Model 3 RWD"},
+                        {c: 19, role: "Power Stations", d: "Portable energy storage.", e: "EcoFlow River 2 / Delta 2, Bluetti EB3A"},
+                        {c: 8, role: "Home Storage", d: "Photovoltaics.", e: "Energy Storage"},
+                        {c: 12, role: "Tourism", d: "Hotel batteries.", e: "Campers/RVs"}
+                    ]
+                },
+                {
+                    id: "nicd",
+                    name: "Nickel-Cadmium (NiCd)",
+                    share: "<1%",
+                    type: "SEC",
+                    color: "#f43f5e", /* Bright Red */
+                    curve: [
+                        {x: 0, y: 2.0}, {x: 50, y: 5.0}, {x: 100, y: 3.0} 
+                    ],
+                    desc: "Being phased out due to toxic cadmium. Have a strong 'memory effect' – need to be fully discharged before charging.",
+                    science: "Unlike others, incomplete discharge here causes cadmium crystallization (memory effect), reducing capacity. Therefore '0%' (in terms of work cycle, not absolute zero volts) is recommended before charging.",
+                    apps: [
+                        {c: 19, role: "Legacy Tools", d: "Old power tools.", e: "Makita/Bosch Drills (pre-2010)"},
+                        {c: 19, role: "Emergency", d: "Emergency lighting (temp resistant).", e: "Old type emergency lamps"},
+                        {c: 15, role: "Specialized", d: "Medical equipment.", e: "Older medical devices"}
+                    ]
+                }
+            ],
+            primary: [
+                {
+                    id: "alkaline",
+                    name: "Alkaline/Zinc-Carbon",
+                    share: "35-40%",
+                    type: "PRIM",
+                    color: "#facc15", /* Bright Yellow */
+                    curve: [
+                        {x: 0, y: 9.0}, {x: 20, y: 6.0}, {x: 50, y: 2.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Disposable AA/AAA/C/D batteries. When discharged, internal pressure increases, risking corrosive electrolyte leakage.",
+                    science: "During discharge, zinc turns into zinc oxide, changing volume and internal structure. A completely discharged cell loses seal integrity.",
+                    apps: [
+                        {c: 5, role: "Standard", d: "TV Remotes.", e: "TV Remote"},
+                        {c: 8, role: "Home", d: "Clocks and simple electronics.", e: "Wall Clock"},
+                        {c: 20, role: "Toys", d: "Toy power supply.", e: "Children's toys (AA/C/D)"},
+                        {c: 14, role: "Budget", d: "Mice without built-in battery.", e: "Computer mouse"},
+                        {c: 9, role: "Outdoor", d: "Lighting.", e: "Regular flashlights"}
+                    ]
+                },
+                {
+                    id: "coin",
+                    name: "Coin/Button (Lithium/Silver)",
+                    share: "10-15%",
+                    type: "PRIM",
+                    color: "#a78bfa", /* Light Purple */
+                    curve: [
+                        {x: 0, y: 5.0}, {x: 50, y: 1.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "CR2032, LR44 etc. Characterized by very long shelf life (~10 years for lithium).",
+                    science: "Lithium batteries (3V) use metallic lithium. Very resistant to self-discharge, but swallowing causes electrolysis in the esophagus (life-threatening).",
+                    apps: [
+                        {c: 18, role: "Key", d: "CMOS memory backup.", e: "PC Motherboard (BIOS) - CR2032"},
+                        {c: 12, role: "Standard", d: "Car keys.", e: "Keyless Fob (CR2032/2025)"},
+                        {c: 8, role: "Smart Home", d: "Trackers.", e: "AirTag (CR2032)"},
+                        {c: 4, role: "Watches", d: "Mechanism power.", e: "Quartz watches (Silver oxide)"},
+                        {c: 19, role: "Office", d: "Small electronics.", e: "Calculators (LR44)"}
+                    ]
+                },
+                {
+                    id: "lisocl2",
+                    name: "Lithium Thionyl Chloride (Li-SOCl₂)",
+                    share: "<1%",
+                    type: "PRIM",
+                    color: "#d946ef", /* Magenta */
+                    curve: [
+                        {x: 0, y: 6.0}, {x: 5, y: 1.5}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Industrial batteries with 3.6V voltage (e.g., 1/2AA, ER14250 format). Characterized by extreme energy density and up to 20 years lifespan. Widely used in military and space equipment.",
+                    science: "Uses a liquid cathode. Forms a passivation layer (lithium chloride) on the anode, which almost completely stops self-discharge, but can cause a momentary voltage drop when load is applied.",
+                    apps: [
+                        {c: 19, role: "Metering", d: "Smart meters (Water, Gas, Electricity).", e: "Smart Meters"},
+                        {c: 12, role: "Sensors", d: "TPMS Systems (Tire Pressure).", e: "Wheel sensors"},
+                        {c: 8, role: "IoT", d: "Long-life sensors.", e: "Open/Leak sensors (Zigbee)"},
+                        {c: 15, role: "Implants", d: "Medical device power.", e: "Pacemakers"}
+                    ]
+                },
+                {
+                    id: "zincair",
+                    name: "Zinc-Air",
+                    share: "<1%",
+                    type: "PRIM",
+                    color: "#22d3ee", /* Cyan */
+                    curve: [
+                        {x: 0, y: 7.0}, {x: 5, y: 2.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Air-activated batteries (system: pull the tab). Offer the highest energy density, but once opened, they last only a short time (weeks) regardless of use.",
+                    science: "The cathode is atmospheric oxygen. After activation (removing the seal), the cell is open to the environment – electrolyte can dry out or absorb moisture (carbonation), ending the cell's life.",
+                    apps: [
+                        {c: 15, role: "Standard", d: "Hearing aids.", e: "Type 10, 13, 312, 675"},
+                        {c: 19, role: "Telemetry", d: "Continuous low-draw devices.", e: "Data loggers"},
+                        {c: 9, role: "Retro", d: "Mercury battery replacement (1.4V).", e: "Old photo light meters"}
+                    ]
+                },
+                {
+                    id: "limno2",
+                    name: "Lithium-Manganese (Li-MnO₂)",
+                    share: "<0.5%",
+                    type: "PRIM",
+                    color: "#818cf8", /* Indigo */
+                    curve: [
+                        {x: 0, y: 6.0}, {x: 5, y: 2.0}, {x: 85, y: 2.0}, {x: 100, y: 1.0}
+                    ],
+                    desc: "Cylindrical lithium cells (e.g., CR123A, CR2). High energy density, work in extreme temperatures.",
+                    science: "Solid MnO₂ cathode. Safer than liquid cathodes. Excellent pulse performance (flashes, tactical flashlights).",
+                    apps: [
+                        {c: 9, role: "Standard", d: "Analog cameras and tactical flashlights.", e: "CR123A, CR2"},
+                        {c: 8, role: "Power", d: "Smoke and CO detectors (10-year).", e: "9V Lithium batteries"},
+                        {c: 15, role: "Medical", d: "AED Defibrillators.", e: "Li-MnO2 Packs"}
+                    ]
+                },
+                {
+                    id: "zincchloride",
+                    name: "Zinc-Chloride",
+                    share: "<0.5%",
+                    type: "PRIM",
+                    color: "#fdba74", /* Light Orange */
+                    curve: [
+                        {x: 0, y: 9.5}, {x: 50, y: 4.0}, {x: 100, y: 1.0}
+                    ],
+                    desc: "Known as 'Heavy Duty'. Improved version of regular zinc-carbon. Cheap, for low-drain devices.",
+                    science: "Electrolyte is mainly zinc chloride (ZnCl₂). Better leak resistance than regular carbon cells, but significantly less capacity than Alkaline.",
+                    apps: [
+                        {c: 5, role: "Low Drain", d: "Remotes (included in box).", e: "'Heavy Duty' batteries"},
+                        {c: 20, role: "Cheap", d: "Low-drain toys.", e: "Budget toys"},
+                        {c: 8, role: "Clocks", d: "Wall clocks.", e: "AA/AAA Format"}
+                    ]
+                },
+                {
+                    id: "licfx",
+                    name: "Lithium Poly-Carbon Monofluoride (Li-PFC)",
+                    share: "~0.25%",
+                    type: "PRIM",
+                    color: "#34d399", /* Emerald */
+                    curve: [{x:0, y:2.0}, {x:10, y:0.5}, {x:90, y:0.5}, {x:100, y:1.0}],
+                    desc: "Hidden in millions of smart meters, water meters, and marine buoys that operate without replacement for 10-15 years.",
+                    science: "Cathode material (carbon poly-monofluoride) is thermally stable and non-conductive, making the cell extremely durable at low currents. During discharge, carbon becomes conductive, improving performance at end of life.",
+                    apps: [
+                        {c: 19, role: "Infrastructure", d: "Water and Gas Meters (Smart Meters).", e: "Remote read meters"},
+                        {c: 12, role: "Marine", d: "Navigation buoys and sonars.", e: "Marine electronics"},
+                        {c: 15, role: "Medical", d: "Implantable devices.", e: "Neurostimulators"}
+                    ]
+                },
+                {
+                    id: "mercury",
+                    name: "Mercury Batteries",
+                    share: "~0.20%",
+                    type: "PRIM",
+                    color: "#6b7280", /* Dark Grey */
+                    curve: [{x:0, y:9.0}, {x:50, y:1.0}, {x:100, y:1.0}],
+                    desc: "Officially 0% sales (banned due to toxicity), but realistically sit in millions of old cameras, watches, and toys in attics. As 'owned' it's still a significant number.",
+                    science: "Zn-HgO cell. Famous for a perfectly flat discharge curve (constant 1.35V), so it served as a voltage reference in light meters. Leakage means mercury contamination.",
+                    apps: [
+                        {c: 9, role: "Retro Photo", d: "Light meters in old cameras.", e: "Zenit, Canon F-1, Nikon F"},
+                        {c: 4, role: "Vintage", d: "Old digital watches (80s).", e: "Casio Vintage (Early models)"},
+                        {c: 20, role: "Toys", d: "Old electronic games.", e: "'Egg' games (Elektronika IM)"},
+                        {c: 15, role: "History", d: "Old hearing aids.", e: "Discontinued (replaced by Zinc-Air)"}
+                    ]
+                }
+            ]
+        };
+
+        // ==================================================
+        // 3. "LONG TAIL" DATABASE (Exotic)
+        // ==================================================
+        const exoticDatabase = {
+            sec: [
+                { n: "Ni-Zn (Nickel-Zinc)", p: "~0.05%", d: "1.6V (higher than NiMH). Used in flash units and some e-bikes." },
+                { n: "LTO (Lithium-Titanate)", p: "~0.02%", d: "Li-Ion variant. Extreme lifespan (20k cycles), instant charging. City buses, old i-MiEV." },
+                { n: "Ni-Fe (Edison Battery)", p: "~0.01%", d: "'Immortal' batteries (50+ years). Old subway, rail, retro off-grid installations." },
+                { n: "Na-Ion (Sodium-Ion)", p: "<0.005%", d: "Cheap alternative to lithium. First Chinese city cars and stationary storage." },
+                { n: "Ag-Zn (Silver-Zinc)", p: "<0.001%", d: "Secondary version. Expensive, safe. Military aviation, old Apple laptops (pre-Li-Poly)." },
+                { n: "Redox Flow", p: "<0.001%", d: "Huge tanks with liquid (Vanadium/Zinc-Bromide). Power grid stabilization." },
+                { n: "Solid-State", p: "<0.0005%", d: "Holy Grail. Currently only R&D labs and expensive medical implants." },
+                { n: "Li-Metal (Lithium-Metal)", p: "<0.0005%", d: "Experimental high-performance drones and satellites. Huge energy, short life." },
+                { n: "LMP (Lithium-Metal-Polymer)", p: "<0.0005%", d: "Bluecar cars (Paris). Require high operating temperature." },
+                { n: "Ni-H2 (Nickel-Hydrogen)", p: "<0.0001%", d: "Space technology (ISS, Hubble). Large pressure vessels." },
+                { n: "Li-S (Lithium-Sulfur)", p: "<0.00001%", d: "Very light. Stratospheric drones (HAPS)." },
+                { n: "Salt Water (Aquion)", p: "<0.0001%", d: "Eco-friendly home batteries (company went bankrupt, but installations exist)." }
+            ],
+            prim: [
+                { n: "Water Activated (Mg-CuCl)", p: "~0.02%", d: "Life jackets. Activate upon falling into the sea." },
+                { n: "Thermal (Molten Salt)", p: "~0.01%", d: "Missiles (Javelin). Electrolyte melts pyrotechnically in a fraction of a second." },
+                { n: "Ag-Zn (Primary)", p: "~0.005%", d: "Torpedoes and high-end watches (high current)." },
+                { n: "Paper Battery", p: "<0.001%", d: "RFID, smart labels, pregnancy tests with display." },
+                { n: "Weston/Clark Cells", p: "<0.0001%", d: "Lab voltage standards (mercury/cadmium). Old physics labs." },
+                { n: "Betavoltaic (Nuclear)", p: "<0.00001%", d: "Tritium/Nickel-63 decay. Pacemakers (formerly), deep space." },
+                { n: "RTG (Radioisotope)", p: "<0.000001%", d: "Mars rovers (Curiosity), old lighthouses in USSR." },
+                { n: "Zamboni Piles", p: "<0.0000001%", d: "High voltage, negligible current. Night vision, Oxford Bell (since 1840)." },
+                { n: "Biological (Enzymatic)", p: "<0.000001%", d: "Powered by glucose or blood. Experimental implants." }
+            ]
+        };
+
+        // ==================================================
+        // 4. APP LOGIC (UI)
+        // ==================================================
+
+        let currentTechId = "li-ion";
+        let chartInstance = null;
+        let activeFilterCat = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSidebar();
+            renderExoticSection();
+            initChart();
+            loadTech(database.rechargeable[0]); // Start: Li-Ion
+            
+            document.getElementById('searchInput').addEventListener('input', handleSearch);
+            
+            // Start lightning engine
+            initLightningEngine();
+        });
+
+        function renderSidebar() {
+            const sidebar = document.getElementById('sidebarMenu');
+            sidebar.innerHTML = '';
+
+            const renderGroup = (title, items) => {
+                const header = document.createElement('div');
+                header.className = 'category-header';
+                header.innerText = title;
+                sidebar.appendChild(header);
+
+                items.forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.id = `btn-${item.id}`;
+                    btn.className = `nav-btn ${item.id === currentTechId ? 'active' : ''}`;
+                    btn.innerHTML = `<span>${item.name}</span><span class="share-badge">${item.share}</span>`;
+                    btn.onclick = () => loadTech(item);
+                    sidebar.appendChild(btn);
+                });
+            };
+
+            renderGroup("Rechargeable (Secondary)", database.rechargeable);
+            renderGroup("Non-Rechargeable (Primary)", database.primary);
+        }
+
+        function renderExoticSection() {
+            const sidebar = document.getElementById('sidebarMenu');
+            
+            const details = document.createElement('details');
+            details.className = 'exotic-zone';
+            
+            const summary = document.createElement('summary');
+            summary.innerHTML = '🌴 Exotic Batteries <span style="margin-left:5px">(<0.1%)</span>';
+            details.appendChild(summary);
+
+            const content = document.createElement('div');
+            content.className = 'exotic-content';
+
+            const renderExoticList = (title, list) => {
+                const header = document.createElement('div');
+                header.className = 'exotic-group-title';
+                header.innerText = title;
+                content.appendChild(header);
+
+                list.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'exotic-item';
+                    div.innerHTML = `
+                        <span class="exotic-perc">${item.p}</span>
+                        <strong>${item.n}</strong>
+                        <span>${item.d}</span>
+                    `;
+                    content.appendChild(div);
+                });
+            };
+
+            renderExoticList("Rechargeable (SECONDARY)", exoticDatabase.sec);
+            renderExoticList("Non-Rechargeable (PRIMARY)", exoticDatabase.prim);
+
+            details.appendChild(content);
+            sidebar.appendChild(details);
+        }
+
+        function loadTech(techData) {
+            currentTechId = techData.id;
+            activeFilterCat = null; 
+
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${techData.id}`).classList.add('active');
+
+            const mainContent = document.getElementById('mainContentArea');
+            mainContent.classList.remove('animate-enter');
+            void mainContent.offsetWidth; 
+            mainContent.classList.add('animate-enter');
+
+            document.getElementById('techTitle').innerText = techData.name;
+            document.getElementById('techShare').innerText = techData.share;
+            document.getElementById('techDescription').innerText = techData.desc;
+            document.getElementById('techScience').innerText = techData.science;
+            
+            const badge = document.getElementById('techTypeBadge');
+            if(techData.type === "SEC") {
+                badge.innerText = "RECHARGEABLE";
+                badge.className = "tech-tag tag-sec";
+            } else {
+                badge.innerText = "DISPOSABLE";
+                badge.className = "tech-tag tag-prim";
+            }
+
+            updateChart(techData);
+            renderAppSection(techData);
+        }
+
+        // ==================================================
+        // 5. CHART (CHART.JS)
+        // ==================================================
+
+        function initChart() {
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
+            
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Stress Level / Degradation Risk',
+                        data: [],
+                        borderColor: 'blue',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear', min: 0, max: 100,
+                            title: { display: true, text: 'State of Charge / Remaining Capacity [%]', color: '#e2e8f0' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y: {
+                            min: 0, max: 10.5,
+                            title: { display: true, text: 'Degradation / Damage Risk', color: '#e2e8f0' },
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                callback: function(value) {
+                                    if(value === 1) return "Optimal";
+                                    if(value === 9) return "Critical";
+                                    return "";
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#e2e8f0' } },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#cbd5e1',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed.y;
+                                    if(val >= 8) return "CRITICAL State (Rapid Degradation)";
+                                    if(val <= 2) return "OPTIMAL State (Healthy)";
+                                    return "Moderate State";
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart(techData) {
+            chartInstance.data.datasets[0].data = techData.curve;
+            chartInstance.data.datasets[0].borderColor = techData.color;
+            chartInstance.data.datasets[0].backgroundColor = hexToRgbA(techData.color, 0.15);
+            
+            chartInstance.options.scales.x.title.text = techData.type === "SEC" 
+                ? 'State of Charge (SoC) [%]' 
+                : 'Remaining Energy (Usage) [%]';
+                
+            chartInstance.update();
+        }
+
+        // ==================================================
+        // 6. "WHERE IS IT USED" SECTION
+        // ==================================================
+
+        function renderAppSection(techData, highlightText = null) {
+            const filterContainer = document.getElementById('categoryFilters');
+            filterContainer.innerHTML = '';
+
+            const availableCatIds = new Set(techData.apps.map(a => a.c.toString()));
+
+            Object.keys(CATEGORIES).forEach(catId => {
+                const btn = document.createElement('button');
+                const isAvailable = availableCatIds.has(catId);
+                
+                btn.className = `filter-btn ${activeFilterCat === catId ? 'active' : ''} ${!isAvailable ? 'dimmed' : ''}`;
+                btn.innerText = CATEGORIES[catId].split('(')[0].split('/')[0].trim();
+                btn.title = CATEGORIES[catId];
+
+                if (isAvailable) {
+                    btn.onclick = () => {
+                        activeFilterCat = (activeFilterCat === catId) ? null : catId;
+                        renderAppList(techData, highlightText);
+                        renderAppSection(techData, highlightText);
+                    };
+                }
+                filterContainer.appendChild(btn);
+            });
+
+            renderAppList(techData, highlightText);
+        }
+
+        function renderAppList(techData, highlightText) {
+            const listContainer = document.getElementById('appList');
+            listContainer.innerHTML = '';
+
+            const filteredApps = techData.apps.filter(app => {
+                if (activeFilterCat && app.c.toString() !== activeFilterCat) return false;
+                return true;
+            });
+
+            if (filteredApps.length === 0) {
+                listContainer.innerHTML = '<div style="color:#94a3b8; padding:10px;">Choose another category.</div>';
+                return;
+            }
+
+            filteredApps.forEach(app => {
+                let isMatch = false;
+                if(highlightText) {
+                    const textToCheck = (CATEGORIES[app.c] + app.d + app.e).toLowerCase();
+                    if(textToCheck.includes(highlightText)) isMatch = true;
+                    if(!activeFilterCat && !isMatch) return; 
+                }
+
+                const item = document.createElement('div');
+                item.className = `app-item ${isMatch ? 'highlight' : ''}`;
+                item.innerHTML = `
+                    <div>
+                        <div class="app-cat">${CATEGORIES[app.c]}</div>
+                        <div class="app-role">${app.role}</div>
+                    </div>
+                    <div>
+                        <div class="app-details">${app.d}</div>
+                        <span class="app-examples">Examples: ${app.e}</span>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function resetFilters() {
+            activeFilterCat = null;
+            const currentTech = getTechById(currentTechId);
+            renderAppSection(currentTech);
+        }
+
+        function handleSearch(e) {
+            const term = e.target.value.toLowerCase();
+            if(term.length < 2) {
+                if(term.length === 0) resetFilters();
+                return;
+            }
+
+            let foundTech = null;
+            let foundCatId = null;
+            const allTechs = [...database.rechargeable, ...database.primary];
+
+            for (const tech of allTechs) {
+                const match = tech.apps.find(app => 
+                    app.e.toLowerCase().includes(term) || 
+                    app.d.toLowerCase().includes(term) ||
+                    CATEGORIES[app.c].toLowerCase().includes(term)
+                );
+
+                if(match) {
+                    foundTech = tech;
+                    foundCatId = match.c.toString();
+                    break;
+                }
+            }
+
+            if(foundTech) {
+                if(foundTech.id !== currentTechId) {
+                    loadTech(foundTech);
+                }
+                activeFilterCat = foundCatId;
+                renderAppSection(foundTech, term);
+            }
+        }
+
+        function getTechById(id) {
+            return [...database.rechargeable, ...database.primary].find(t => t.id === id);
+        }
+
+        function hexToRgbA(hex, alpha){
+            let c;
+            if(/^#([A-Fa-f0-9]{3}){1,2}$/.test(hex)){
+                c= hex.substring(1).split('');
+                if(c.length== 3){ c= [c[0], c[0], c[1], c[1], c[2], c[2]]; }
+                c= '0x'+c.join('');
+                return 'rgba('+[(c>>16)&255, (c>>8)&255, c&255].join(',')+','+alpha+')';
+            }
+            return 'rgba(0,0,0,'+alpha+')';
+        }
+
+        // ==================================================
+        // 7. ADVANCED LIGHTNING ENGINE (CANVAS)
+        // ==================================================
+        
+        function initLightningEngine() {
+            const canvas = document.getElementById('stormCanvas');
+            const ctx = canvas.getContext('2d');
+            let w, h;
+            let bolts = [];
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            // Single Bolt Class
+            class Bolt {
+                constructor() {
+                    // Side randomizer: 0 = left, 1 = right
+                    this.side = Math.random() < 0.5 ? 'left' : 'right';
+                    
+                    // Start point (random height on edge)
+                    this.x = this.side === 'left' ? 0 : w;
+                    this.y = Math.random() * (h * 0.8); // Not too low
+
+                    // Bolt intensity (0.3 to 1.0) - affects brightness and thickness
+                    this.intensity = 0.3 + Math.random() * 0.8;
+                    
+                    // Lifetime (fade out)
+                    this.life = 1.0;
+                    this.decay = 0.03 + Math.random() * 0.04; // Fade speed
+
+                    // Generate path
+                    this.segments = this.generatePath(this.x, this.y);
+                }
+
+                generatePath(startX, startY) {
+                    let segments = [];
+                    let currX = startX;
+                    let currY = startY;
+                    
+                    // Target direction: center of screen with deviation
+                    let targetX = this.side === 'left' ? (w * 0.3 + Math.random() * w * 0.2) : (w * 0.5 + Math.random() * w * 0.2);
+                    let targetY = startY + Math.random() * (h * 0.5); // Always somewhat downwards
+
+                    let steps = 20 + Math.floor(Math.random() * 20); // Number of kinks
+                    let dx = (targetX - startX) / steps;
+                    let dy = (targetY - startY) / steps;
+
+                    for (let i = 0; i < steps; i++) {
+                        // Jitter (random deviation)
+                        let jitterX = (Math.random() - 0.5) * 60; 
+                        let jitterY = (Math.random() - 0.5) * 60;
+                        
+                        let nextX = currX + dx + jitterX;
+                        let nextY = currY + dy + jitterY;
+
+                        segments.push({x1: currX, y1: currY, x2: nextX, y2: nextY});
+
+                        // Chance for branching - only for strong bolts
+                        if (this.intensity > 0.6 && Math.random() < 0.3) {
+                            segments.push({
+                                branch: true,
+                                x1: currX, 
+                                y1: currY, 
+                                x2: currX + (Math.random()-0.5)*100, 
+                                y2: currY + Math.random()*100,
+                                life: 1.0
+                            });
+                        }
+
+                        currX = nextX;
+                        currY = nextY;
+                    }
+                    return segments;
+                }
+
+                draw() {
+                    // If dead, do not draw
+                    if (this.life <= 0) return;
+
+                    // Calculate opacity based on life and intensity
+                    // Stronger bolts are whiter and visible longer
+                    const alpha = this.life * this.intensity; 
+
+                    ctx.beginPath();
+                    
+                    // Style for main core (Pure white)
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.lineWidth = 1 + (this.intensity * 2); // Thickness depends on strength
+                    
+                    // Glow - the stronger the bolt, the bigger the glow
+                    // Note: ShadowBlur is expensive performance-wise, use sparingly
+                    if(this.intensity > 0.8) {
+                        ctx.shadowBlur = 15;
+                        ctx.shadowColor = "rgba(255, 255, 255, 0.8)";
+                    } else {
+                        ctx.shadowBlur = 0;
+                    }
+
+                    this.segments.forEach(seg => {
+                        if (seg.branch) {
+                            // Draw branches (thinner)
+                            ctx.moveTo(seg.x1, seg.y1);
+                            ctx.lineTo(seg.x2, seg.y2);
+                        } else {
+                            // Main beam
+                            ctx.moveTo(seg.x1, seg.y1);
+                            ctx.lineTo(seg.x2, seg.y2);
+                        }
+                    });
+
+                    ctx.stroke();
+                    ctx.shadowBlur = 0; // Reset for performance
+
+                    // Update life
+                    this.life -= this.decay;
+                }
+            }
+
+            function loop() {
+                // Clear canvas (preserve transparency)
+                ctx.clearRect(0, 0, w, h);
+
+                // Chance for new bolt in each frame (~2% chance per frame at 60fps = ~1 per second, but random)
+                if (Math.random() < 0.005) {
+                    bolts.push(new Bolt());
+                }
+
+                // Draw and clean dead ones
+                for (let i = bolts.length - 1; i >= 0; i--) {
+                    bolts[i].draw();
+                    if (bolts[i].life <= 0) {
+                        bolts.splice(i, 1);
+                    }
+                }
+
+                requestAnimationFrame(loop);
+            }
+
+            loop();
+        }
+
+    </script>
+</body>
+</html>

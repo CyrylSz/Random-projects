@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Encyklopedia Baterii: Analiza Degradacji</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            /* Dark Mode / Storm Theme */
+            --primary: #3b82f6;       /* Jasny niebieski */
+            --primary-glow: rgba(59, 130, 246, 0.5);
+            --bg-gradient-start: #0f172a; /* Ciemny granat */
+            --bg-gradient-end: #020617;   /* Prawie czarny */
+            
+            /* Glassmorphism Variables */
+            --card-bg: rgba(30, 41, 59, 0.75); /* Półprzezroczysty */
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #eab308;
+
+            /* Sekcja niszowa */
+            --exotic-bg: rgba(15, 23, 42, 0.6);
+            --exotic-border: #334155;
+            --exotic-accent: #a855f7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(to bottom, var(--bg-gradient-start), var(--bg-gradient-end));
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- CANVAS TŁA (Generowane Pioruny) --- */
+        #stormCanvas {
+            position: fixed;
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            pointer-events: none;
+            z-index: -1; /* Pod spodem */
+        }
+
+        /* Stylizacja paska przewijania */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 25px;
+            align-items: start;
+            z-index: 1;
+        }
+
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        /* Elementy wspólne kart (Glassmorphism) */
+        header, .sidebar, .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            color: var(--text-main);
+            box-sizing: border-box;
+            overflow: hidden; 
+        }
+
+        /* Header */
+        header {
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 25px;
+            padding: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            box-sizing: border-box;
+        }
+
+        h1 { 
+            margin: 0; 
+            font-size: 1.6rem; 
+            color: white;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .subtitle { font-size: 0.95rem; color: var(--text-muted); margin-top: 6px; }
+
+        .search-box {
+            position: relative;
+            width: 320px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 12px 15px;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: rgba(15, 23, 42, 0.6);
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s;
+            box-sizing: border-box; 
+        }
+        .search-box input:focus { 
+            outline: none; 
+            border-color: var(--primary); 
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+        .search-box input::placeholder { color: #64748b; }
+
+        /* Sidebar (Menu) */
+        .sidebar {
+            padding: 20px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .category-header {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #ffffff;
+            margin: 25px 0 12px 0;
+            padding: 8px 12px;
+            font-weight: 800;
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.2), transparent);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 8px 8px 0;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        
+        .category-header:first-of-type { margin-top: 0; }
+
+        .nav-btn {
+            width: 100%;
+            text-align: left;
+            padding: 12px 16px;
+            margin-bottom: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+            box-sizing: border-box;
+        }
+
+        .nav-btn:hover { 
+            background: rgba(255, 255, 255, 0.05); 
+            color: white; 
+            border-color: rgba(255,255,255,0.1);
+        }
+        
+        .nav-btn.active {
+            background: linear-gradient(90deg, var(--primary), #2563eb);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px var(--primary-glow);
+            font-weight: 700;
+        }
+
+        .share-badge {
+            font-size: 0.75rem;
+            background: rgba(0,0,0,0.3);
+            padding: 3px 8px;
+            border-radius: 6px;
+            color: #e2e8f0;
+        }
+        .nav-btn.active .share-badge { background: rgba(255,255,255,0.25); color: white; }
+
+        /* === SEKCJA EGZOTYCZNA === */
+        details.exotic-zone {
+            margin-top: 25px;
+            border-top: 1px solid var(--exotic-border);
+            padding-top: 20px;
+        }
+
+        details.exotic-zone summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 12px;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--exotic-border);
+            border-radius: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s;
+            box-sizing: border-box;
+        }
+        details.exotic-zone summary:hover { 
+            background: rgba(124, 58, 237, 0.1); 
+            color: var(--exotic-accent); 
+            border-color: var(--exotic-accent);
+        }
+        details.exotic-zone summary::-webkit-details-marker { display: none; }
+        details.exotic-zone summary::after { content: '+'; font-size: 1.2rem; font-weight: 400; }
+        details.exotic-zone[open] summary::after { content: '-'; }
+
+        .exotic-content {
+            padding: 15px 5px;
+            font-size: 0.85rem;
+        }
+        
+        .exotic-group-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--exotic-accent);
+            font-weight: 800;
+            margin: 15px 0 8px 0;
+            border-bottom: 1px solid var(--exotic-border);
+            padding-bottom: 4px;
+            letter-spacing: 1px;
+        }
+
+        .exotic-item {
+            margin-bottom: 12px;
+            padding: 10px;
+            background: var(--exotic-bg);
+            border-radius: 8px;
+            border-left: 3px solid #64748b;
+        }
+        .exotic-item strong { display: block; color: #e2e8f0; margin-bottom: 4px; font-size: 0.9rem; }
+        .exotic-item span { color: #94a3b8; line-height: 1.5; display: block; }
+        .exotic-perc { 
+            float: right; 
+            font-size: 0.7rem; 
+            background: rgba(0,0,0,0.3); 
+            padding: 2px 6px; 
+            border-radius: 4px; 
+            color: #cbd5e1; 
+            font-family: monospace;
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            min-width: 0; 
+            width: 100%;
+        }
+
+        /* Animacja wejścia - WYCENTROWANA */
+        @keyframes slideInCenter {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-enter {
+            animation: slideInCenter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        .card { 
+            padding: 30px; 
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .chart-header {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--card-border);
+        }
+        .tech-title { font-size: 1.8rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 15px; color: white; }
+        .tech-tag { 
+            font-size: 0.75rem; 
+            padding: 5px 10px; 
+            border-radius: 20px; 
+            font-weight: 700; 
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .tag-sec { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .tag-prim { background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.4); }
+
+        .chart-container {
+            position: relative;
+            height: 380px;
+            width: 100%;
+            min-width: 0;
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .info-box {
+            margin-top: 25px;
+            background: rgba(234, 179, 8, 0.1); /* Yellow tint */
+            border-left: 4px solid var(--warning);
+            padding: 20px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: #e2e8f0;
+        }
+        .info-box strong { color: var(--warning); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px; }
+
+        .scientific-note {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: #64748b;
+            font-style: italic;
+            border-top: 1px dashed var(--card-border);
+            padding-top: 10px;
+        }
+
+        /* FILTRY I LISTA APLIKACJI */
+        .filters-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .filter-btn {
+            font-size: 0.75rem;
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            background: rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .filter-btn:hover { border-color: white; color: white; background: rgba(255,255,255,0.1); }
+        .filter-btn.active { 
+            background: white; 
+            color: #0f172a; 
+            border-color: white; 
+            box-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        .filter-btn.dimmed { opacity: 0.3; pointer-events: none; border-style: dashed; }
+
+        .app-list { display: flex; flex-direction: column; gap: 12px; }
+        
+        .app-item {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 20px;
+            padding: 15px;
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.2s;
+            box-sizing: border-box;
+        }
+        .app-item:hover { transform: translateX(5px); background: rgba(15, 23, 42, 0.6); }
+
+        .app-cat { font-weight: 700; font-size: 0.9rem; color: #cbd5e1; }
+        .app-role { font-size: 0.7rem; text-transform: uppercase; color: var(--primary); font-weight: 700; margin-top: 4px; }
+        .app-details { font-size: 0.95rem; color: #94a3b8; margin-bottom: 4px; }
+        .app-examples { display: block; margin-top: 6px; font-weight: 600; color: #e2e8f0; font-size: 0.85rem; font-family: monospace; }
+
+        @media (max-width: 600px) { .app-item { grid-template-columns: 1fr; gap: 8px; } }
+        
+        .highlight { 
+            background: rgba(234, 179, 8, 0.15) !important; 
+            border: 1px solid var(--warning) !important;
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="stormCanvas"></canvas>
+
+    <header>
+        <div>
+            <h1>⚡ Encyklopedia Degradacji Baterii</h1>
+            <div class="subtitle">Analiza elektrochemiczna: Poziom naładowania (SoC) vs Stres Ogniwa</div>
+        </div>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Szukaj (np. S22, TV, Wózki widłowe)...">
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="sidebar" id="sidebarMenu">
+            </div>
+
+        <div class="main-content" id="mainContentArea">
+            
+            <div class="card">
+                <div class="chart-header">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <h2 class="tech-title">
+                            <span id="techTitle">Ładowanie...</span>
+                            <span id="techTypeBadge" class="tech-tag"></span>
+                        </h2>
+                        <div style="text-align:right;">
+                            <span style="font-size:0.8rem; color:#64748b; text-transform:uppercase; letter-spacing:1px;">Udział w rynku</span>
+                            <div id="techShare" style="font-size:1.5rem; font-weight:800; color:white;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+
+                <div class="info-box">
+                    <strong style="display:block; margin-bottom:8px;">💡 Charakterystyka:</strong>
+                    <span id="techDescription"></span>
+                </div>
+                <div class="scientific-note" id="techScience"></div>
+            </div>
+
+            <div class="card device-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <h3 style="margin:0; font-size:1.3rem; color:white;">Gdzie występuje?</h3>
+                </div>
+                
+                <div class="filters-container" id="categoryFilters">
+                    </div>
+                <div class="app-list" id="appList">
+                    </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==================================================
+        // 1. DEFINICJA KATEGORII (TWOJA LISTA 20)
+        // ==================================================
+        const CATEGORIES = {
+            1: "Smartfony / Telefony",
+            2: "Laptopy / Komputery",
+            3: "Tablety",
+            4: "Wearables (Smartwatche)",
+            5: "Telewizory / Smart TV",
+            6: "Konsole gier",
+            7: "Audio (Słuchawki/Głośniki)",
+            8: "Smart Home / IoT",
+            9: "Kamery / Aparaty",
+            10: "VR / AR",
+            11: "TV Box / Dekodery",
+            12: "Motoryzacja / EV",
+            13: "Drony",
+            14: "Peryferia (Mysz/Klawiatura)",
+            15: "Medyczna / Wearables",
+            16: "Odtwarzacze MP3 / DAP",
+            17: "AGD (Smart/Roboty)",
+            18: "Podzespoły PC (BIOS)",
+            19: "Biurowa / Przemysłowa",
+            20: "Edukacja / Zabawki"
+        };
+
+        // ==================================================
+        // 2. BAZA DANYCH GŁÓWNA
+        // ==================================================
+        
+        const database = {
+            rechargeable: [
+                {
+                    id: "li-ion",
+                    name: "Litowo-Jonowe (Li-Ion/Li-Po)",
+                    share: "45-50%",
+                    type: "SEC",
+                    color: "#00f0ff", /* Neon Cyan */
+                    curve: [
+                        {x: 0, y: 10.0}, {x: 10, y: 4.0}, {x: 20, y: 2.0}, {x: 30, y: 1.2},
+                        {x: 40, y: 1.0}, {x: 50, y: 1.0}, {x: 60, y: 1.2}, {x: 70, y: 2.0},
+                        {x: 80, y: 4.0}, {x: 90, y: 7.0}, {x: 100, y: 9.0}
+                    ],
+                    desc: "~100% elektroniki przenośnej, ustawienie limitu ładowania na 50–60% może realnie wydłużając żywotność baterii nawet 4-krotnie! Warianty cylindryczne Li-Ion (laptopy/Tesla) oraz płaskie Li-Po lub Li-Ion (smartfony).",
+                    science: "Dlaczego 0% > 100%? Przy głębokim rozładowaniu (<2.5V) dochodzi do nieodwracalnego rozpadu warstwy SEI (Solid Electrolyte Interphase) i korozji kolektora miedzianego. To śmierć chemiczna. Przy 100% następuje 'tylko' przyspieszone utlenianie elektrolitu.",
+                    apps: [
+                        {c: 1, role: "Dominujący Standard", d: "Ogniwa płaskie (Li-Poly) wbudowane na stałe.", e: "Apple iPhone np. 13/14/15, Samsung Galaxy S/A/M np. S21/S22/S23/S24/A54/A34/M14/M33, Xiaomi, Pixel"},
+                        {c: 2, role: "Standard", d: "Pakiety płaskie lub cylindryczne (18650).", e: "MacBook Pro M1/M2/M3, Dell XPS, ThinkPad"},
+                        {c: 3, role: "Standard", d: "Duże ogniwa płaskie.", e: "iPad, Samsung Tab, Kindle Paperwhite"},
+                        {c: 4, role: "Standard", d: "Miniaturowe ogniwa.", e: "Garmin Fenix 7, Apple Watch"},
+                        {c: 12, role: "Napęd EV", d: "Pakiety wysokonapięciowe.", e: "Tesla Model S/X (18650), Model 3/Y (2170)"},
+                        {c: 13, role: "Wyłączność", d: "Wersje High-Voltage (Li-HV).", e: "DJI Mini 3 / Mavic 3"},
+                        {c: 7, role: "Standard", d: "Audio przenośne.", e: "Sony WH-1000XM5, JBL Flip"},
+                        {c: 6, role: "Standard", d: "Konsole przenośne.", e: "Nintendo Switch (V1/V2/OLED)"},
+                        {c: 9, role: "Standard", d: "Akumulatory dedykowane.", e: "GoPro Hero 10/11/12"},
+                        {c: 10, role: "Standard", d: "Inne urządzenia.", e: "Vape Pen / E-Papierosy"}
+                    ]
+                },
+                {
+                    id: "nimh",
+                    name: "Niklowo-Wodorkowe (NiMH)",
+                    share: "3-5%",
+                    type: "SEC",
+                    color: "#fb923c", /* Bright Orange */
+                    curve: [
+                        {x: 0, y: 8.0}, {x: 10, y: 3.0}, {x: 30, y: 1.5}, {x: 50, y: 1.2},
+                        {x: 80, y: 1.5}, {x: 90, y: 2.5}, {x: 100, y: 4.0}
+                    ],
+                    desc: "Klasyczne 'akumulatorki' AA/AAA. Posiadają wysoki współczynnik samorozładowania (chyba że wersja LSD - Low Self Discharge, np. Eneloop).",
+                    science: "Głębokie rozładowanie całego pakietu grozi przebiegunowaniem najsłabszego ogniwa, co trwale je uszkadza. Przeładowanie powoduje wydzielanie ciepła i wzrost ciśnienia wewnątrz ogniwa.",
+                    apps: [
+                        {c: 14, role: "Standard Wymienny", d: "Akumulatorki AA/AAA do peryferiów.", e: "Myszki/Klawiatury, Panasonic Eneloop"},
+                        {c: 17, role: "AGD Małe", d: "Wbudowane pakiety.", e: "Szczoteczki Braun Oral-B, Golarki Philips"},
+                        {c: 12, role: "Hybrydy (HEV)", d: "Starsze pakiety trakcyjne.", e: "Toyota Prius (Starsze roczniki)"},
+                        {c: 20, role: "Hobby", d: "Pakiety modelarskie.", e: "Zabawki RC (Starsze)"},
+                        {c: 1, role: "Legacy", d: "Telefony stacjonarne.", e: "Telefony bezprzewodowe DECT"}
+                    ]
+                },
+                {
+                    id: "pb",
+                    name: "Kwasowo-Ołowiowe (Pb/AGM)",
+                    share: "1-2%",
+                    type: "SEC",
+                    color: "#f8fafc", /* Pure White */
+                    curve: [
+                        {x: 0, y: 10.0}, {x: 20, y: 8.0}, {x: 40, y: 6.0}, {x: 60, y: 4.0},
+                        {x: 80, y: 2.0}, {x: 90, y: 1.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Technologia 'ciężka'. Używana w motoryzacji (rozruch) i UPS. Muszą być przechowywane w stanie w pełni naładowanym.",
+                    science: "Przy niskim naładowaniu na płytach osadza się siarczan ołowiu (krystalizacja), co jest procesem trudno odwracalnym (zasiarczenie). 100% (Float charge) zapobiega temu procesowi.",
+                    apps: [
+                        {c: 12, role: "Rozruch (12V)", d: "Akumulator startowy w każdym aucie.", e: "Kwasowe, AGM, Gel"},
+                        {c: 19, role: "Backup (UPS)", d: "Podtrzymanie zasilania.", e: "Zasilacze APC/CyberPower"},
+                        {c: 8, role: "Bezpieczeństwo", d: "Zasilanie centrali alarmowych.", e: "Systemy Alarmowe"},
+                        {c: 19, role: "Przemysł", d: "Ciężki sprzęt.", e: "Wózki Widłowe (Trakcyjne)"}
+                    ]
+                },
+                {
+                    id: "lfp",
+                    name: "LiFePO4 (LFP)",
+                    share: "<1%",
+                    type: "SEC",
+                    color: "#4ade80", /* Neon Green */
+                    curve: [
+                        {x: 0, y: 8.0}, {x: 10, y: 1.5}, {x: 50, y: 0.8}, {x: 90, y: 1.0}, {x: 100, y: 2.5}
+                    ],
+                    desc: "Odmiana litowych o niższym napięciu, ale ogromnej żywotności (cykle > 3000). Bezpieczniejsze (trudnopalne).",
+                    science: "Struktura oliwinu jest bardzo stabilna termicznie i chemicznie. Można ładować do 100% znacznie częściej niż klasyczne Li-Ion, choć długotrwałe leżakowanie na 100% nadal nie jest zalecane.",
+                    apps: [
+                        {c: 12, role: "EV (Standard)", d: "Wersje Standard Range.", e: "Tesla Model 3 RWD"},
+                        {c: 19, role: "Power Stations", d: "Przenośne magazyny energii.", e: "EcoFlow River 2 / Delta 2, Bluetti EB3A"},
+                        {c: 8, role: "Magazyny Domowe", d: "Fotowoltaika.", e: "Magazyny Energii"},
+                        {c: 12, role: "Turystyka", d: "Akumulatory hotelowe.", e: "Kampery"}
+                    ]
+                },
+                {
+                    id: "nicd",
+                    name: "Niklowo-Kadmowe (NiCd)",
+                    share: "<1%",
+                    type: "SEC",
+                    color: "#f43f5e", /* Bright Red */
+                    curve: [
+                        {x: 0, y: 2.0}, {x: 50, y: 5.0}, {x: 100, y: 3.0} 
+                    ],
+                    desc: "Wycofywane ze względu na toksyczny kadm. Posiadają silny 'efekt pamięci' – trzeba je rozładowywać do końca przed ładowaniem.",
+                    science: "W przeciwieństwie do innych, tutaj niepełne rozładowanie powoduje krystalizację kadmu (efekt pamięci), co zmniejsza pojemność. Dlatego '0%' (w sensie cyklu pracy, nie absolutnego zera woltów) jest zalecane przed ładowaniem.",
+                    apps: [
+                        {c: 19, role: "Legacy Tools", d: "Stare elektronarzędzia.", e: "Wkrętarki Makita/Bosch (pre-2010)"},
+                        {c: 19, role: "Awaryjne", d: "Oświetlenie ewakuacyjne (odporne na temp).", e: "Lampy awaryjne starego typu"},
+                        {c: 15, role: "Specjalistyczne", d: "Sprzęt medyczny.", e: "Starsze urządzenia medyczne"}
+                    ]
+                }
+            ],
+            primary: [
+                {
+                    id: "alkaline",
+                    name: "Alkaliczne/Cynkowo-Węglowe",
+                    share: "35-40%",
+                    type: "PRIM",
+                    color: "#facc15", /* Bright Yellow */
+                    curve: [
+                        {x: 0, y: 9.0}, {x: 20, y: 6.0}, {x: 50, y: 2.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Jednorazowe baterie AA/AAA/C/D. Gdy są rozładowane, rośnie ciśnienie wewnętrzne i ryzyko wycieku żrącego elektrolitu.",
+                    science: "Podczas rozładowania cynk zamienia się w tlenek cynku, co zmienia objętość i strukturę wnętrza. Całkowicie rozładowane ogniwo traci szczelność uszczelek.",
+                    apps: [
+                        {c: 5, role: "Standard", d: "Piloty RTV.", e: "Pilot TV"},
+                        {c: 8, role: "Domowe", d: "Zegary i prosta elektronika.", e: "Zegar ścienny"},
+                        {c: 20, role: "Zabawki", d: "Zasilanie zabawek.", e: "Zabawki dziecięce (AA/C/D)"},
+                        {c: 14, role: "Budżetowe", d: "Myszki bez wbudowanego aku.", e: "Myszka komputerowa"},
+                        {c: 9, role: "Outdoor", d: "Oświetlenie.", e: "Latarki zwykłe"}
+                    ]
+                },
+                {
+                    id: "coin",
+                    name: "Guzikowe (Litowe/Srebrowe)",
+                    share: "10-15%",
+                    type: "PRIM",
+                    color: "#a78bfa", /* Light Purple */
+                    curve: [
+                        {x: 0, y: 5.0}, {x: 50, y: 1.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "CR2032, LR44 itp. Charakteryzują się bardzo długim czasem przechowywania (Shelf life ~10 lat dla litowych).",
+                    science: "Baterie litowe (3V) wykorzystują metaliczny lit. Są bardzo odporne na samorozładowanie, ale połknięcie powoduje elektrolizę w przełyku (zagrożenie życia).",
+                    apps: [
+                        {c: 18, role: "Kluczowe", d: "Podtrzymanie pamięci CMOS.", e: "Płyta główna PC (BIOS) - CR2032"},
+                        {c: 12, role: "Standard", d: "Kluczyki samochodowe.", e: "Kluczyk Keyless (CR2032/2025)"},
+                        {c: 8, role: "Smart Home", d: "Lokalizatory.", e: "AirTag (CR2032)"},
+                        {c: 4, role: "Zegarki", d: "Zasilanie mechanizmu.", e: "Zegarki kwarcowe (Srebrowe)"},
+                        {c: 19, role: "Biuro", d: "Mała elektronika.", e: "Kalkulatory (LR44)"}
+                    ]
+                },
+                {
+                    id: "lisocl2",
+                    name: "Litowo-Chlorek Tionylu (Li-SOCl₂)",
+                    share: "<1%",
+                    type: "PRIM",
+                    color: "#d946ef", /* Magenta */
+                    curve: [
+                        {x: 0, y: 6.0}, {x: 5, y: 1.5}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Baterie przemysłowe o napięciu 3.6V (np. format 1/2AA, ER14250). Charakteryzują się ekstremalną gęstością energii i żywotnością do 20 lat. Szeroko wykorzystywane w sprzęcie wojskowym i kosmicznym.",
+                    science: "Wykorzystują płynną katodę. Tworzą warstwę pasywacyjną (chlorek litu) na anodzie, która niemal całkowicie zatrzymuje samorozładowanie, ale może powodować chwilowy spadek napięcia przy włączeniu obciążenia.",
+                    apps: [
+                        {c: 19, role: "Pomiary", d: "Liczniki inteligentne (Woda, Gaz, Prąd).", e: "Liczniki Smart Meters"},
+                        {c: 12, role: "Czujniki", d: "Systemy TPMS (Ciśnienie opon).", e: "Czujniki w kołach"},
+                        {c: 8, role: "IoT", d: "Czujniki o długim czasie pracy.", e: "Czujniki otwarcia/zalania (Zigbee)"},
+                        {c: 15, role: "Implanty", d: "Zasilanie urządzeń medycznych.", e: "Rozruszniki serca"}
+                    ]
+                },
+                {
+                    id: "zincair",
+                    name: "Cynkowo-Powietrzne (Zinc-Air)",
+                    share: "<1%",
+                    type: "PRIM",
+                    color: "#22d3ee", /* Cyan */
+                    curve: [
+                        {x: 0, y: 7.0}, {x: 5, y: 2.0}, {x: 100, y: 0.5}
+                    ],
+                    desc: "Baterie aktywowane powietrzem (system: zerwij nalepkę). Oferują najwyższą gęstość energii, ale po otwarciu działają krótko (tygodnie) niezależnie od użycia.",
+                    science: "Katodą jest tlen atmosferyczny. Po aktywacji (zerwaniu plomby) ogniwo jest otwarte na otoczenie – elektrolit może wysychać lub chłonąć wilgoć (karbonatyzacja), co kończy życie ogniwa.",
+                    apps: [
+                        {c: 15, role: "Standard", d: "Aparaty słuchowe (Słuchowe).", e: "Typ 10, 13, 312, 675"},
+                        {c: 19, role: "Telemetria", d: "Urządzenia o ciągłym, niskim poborze.", e: "Rejestratory danych"},
+                        {c: 9, role: "Retro", d: "Zamiennik baterii rtęciowych (1.4V).", e: "Stare światłomierze foto"}
+                    ]
+                },
+                {
+                    id: "limno2",
+                    name: "Litowo-Manganowe (Li-MnO₂)",
+                    share: "<0.5%",
+                    type: "PRIM",
+                    color: "#818cf8", /* Indigo */
+                    curve: [
+                        {x: 0, y: 6.0}, {x: 5, y: 2.0}, {x: 85, y: 2.0}, {x: 100, y: 1.0}
+                    ],
+                    desc: "Ogniwa litowe cylindryczne (np. CR123A, CR2). Wysoka gęstość energii, działają w ekstremalnych temperaturach.",
+                    science: "Stały katoda MnO₂. Bardziej bezpieczne niż płynne katody. Doskonała wydajność impulsowa (flesze, latarki taktyczne).",
+                    apps: [
+                        {c: 9, role: "Standard", d: "Aparaty analogowe i latarki taktyczne.", e: "CR123A, CR2"},
+                        {c: 8, role: "Zasilanie", d: "Czujniki dymu i czadu (10-letnie).", e: "Baterie 9V Lithium"},
+                        {c: 15, role: "Medyczne", d: "Defibrylatory AED.", e: "Pakiety Li-MnO2"}
+                    ]
+                },
+                {
+                    id: "zincchloride",
+                    name: "Cynkowo-Chlorkowe",
+                    share: "<0.5%",
+                    type: "PRIM",
+                    color: "#fdba74", /* Light Orange */
+                    curve: [
+                        {x: 0, y: 9.5}, {x: 50, y: 4.0}, {x: 100, y: 1.0}
+                    ],
+                    desc: "Znane jako 'Heavy Duty'. Ulepszona wersja zwykłych cynkowo-węglowych. Tanie, do urządzeń o niskim poborze.",
+                    science: "Elektrolit to głównie chlorek cynku (ZnCl₂). Lepsza odporność na wycieki niż w zwykłych ogniwach węglowych, ale znacznie mniejsza pojemność niż w Alkalicznych.",
+                    apps: [
+                        {c: 5, role: "Low Drain", d: "Piloty (dołączane w zestawie).", e: "Baterie 'Heavy Duty'"},
+                        {c: 20, role: "Tanie", d: "Zabawki o niskim poborze.", e: "Zabawki budżetowe"},
+                        {c: 8, role: "Zegary", d: "Zegary ścienne.", e: "Format AA/AAA"}
+                    ]
+                },
+                {
+                    id: "licfx",
+                    name: "litowo-polifluorkowe (Li-PFC)",
+                    share: "~0.25%",
+                    type: "PRIM",
+                    color: "#34d399", /* Emerald */
+                    curve: [{x:0, y:2.0}, {x:10, y:0.5}, {x:90, y:0.5}, {x:100, y:1.0}],
+                    desc: "Ukryte w milionach liczników inteligentnych, wodomierzy i bojach morskich, które działają bez wymiany 10-15 lat.",
+                    science: "Materiał katody (polimonofluorek węgla) jest termicznie stabilny i nieprzewodzący, co czyni ogniwo niezwykle trwałym przy niskich prądach. Podczas rozładowania węgiel staje się przewodzący, co poprawia wydajność pod koniec życia.",
+                    apps: [
+                        {c: 19, role: "Infrastruktura", d: "Liczniki Wody i Gazu (Smart Meters).", e: "Liczniki zdalnego odczytu"},
+                        {c: 12, role: "Morskie", d: "Boje nawigacyjne i sonary.", e: "Elektronika morska"},
+                        {c: 15, role: "Medyczne", d: "Urządzenia wszczepialne.", e: "Neurostymulatory"}
+                    ]
+                },
+                {
+                    id: "mercury",
+                    name: "Baterie Rtęciowe",
+                    share: "~0.20%",
+                    type: "PRIM",
+                    color: "#6b7280", /* Dark Grey */
+                    curve: [{x:0, y:9.0}, {x:50, y:1.0}, {x:100, y:1.0}],
+                    desc: "Oficjalnie 0% sprzedaży (zakazane ze względu na toksyczność), ale realnie zalegają w milionach starych aparatów, zegarków i zabawek na strychach. Jako 'posiadane' to wciąż spora liczba.",
+                    science: "Ogniwo Zn-HgO. Słynęło z idealnie płaskiej krzywej rozładowania (stałe 1.35V), dlatego służyło jako wzorzec napięcia w światłomierzach. Wylanie oznacza skażenie rtęcią.",
+                    apps: [
+                        {c: 9, role: "Retro Foto", d: "Światłomierze w starych aparatach.", e: "Zenit, Canon F-1, Nikon F"},
+                        {c: 4, role: "Vintage", d: "Stare zegarki cyfrowe (lata 80.).", e: "Casio Vintage (Early models)"},
+                        {c: 20, role: "Zabawki", d: "Stare gry elektroniczne.", e: "Gry 'Jajeczka' (Elektronika IM)"},
+                        {c: 15, role: "Historia", d: "Stare aparaty słuchowe.", e: "Wycofane (zastąpione przez Zinc-Air)"}
+                    ]
+                }
+            ]
+        };
+
+        // ==================================================
+        // 3. BAZA DANYCH "DŁUGI OGON" (Egzotyczne)
+        // ==================================================
+        const exoticDatabase = {
+            sec: [
+                { n: "Ni-Zn (Niklowo-Cynkowe)", p: "~0.05%", d: "1.6V (wyższe niż NiMH). Używane w lampach błyskowych i niektórych e-rowerach." },
+                { n: "LTO (Litowo-Tytanowe)", p: "~0.02%", d: "Odmiana Li-Ion. Ekstremalna żywotność (20k cykli), błyskawiczne ładowanie. Autobusy miejskie, stare i-MiEV." },
+                { n: "Ni-Fe (Bateria Edisona)", p: "~0.01%", d: "'Nieśmiertelne' baterie (50+ lat). Stare metro, kolej, instalacje off-grid retro." },
+                { n: "Na-Ion (Sodowo-Jonowe)", p: "<0.005%", d: "Tania alternatywa dla litu. Pierwsze chińskie auta miejskie i magazyny stacjonarne." },
+                { n: "Ag-Zn (Srebrowo-Cynkowe)", p: "<0.001%", d: "Wersja wtórna. Drogie, bezpieczne. Lotnictwo wojskowe, stare laptopy Apple (przed Li-Poly)." },
+                { n: "Redox Flow (Przepływowe)", p: "<0.001%", d: "Wielkie zbiorniki z cieczą (Wanad/Cynk-Brom). Stabilizacja sieci energetycznych." },
+                { n: "Solid-State (Stały elektrolit)", p: "<0.0005%", d: "Święty Graal. Obecnie tylko laboratoria R&D i drogie implanty medyczne." },
+                { n: "Li-Metal (Litowo-Metaliczne)", p: "<0.0005%", d: "Eksperymentalne drony wyczynowe i satelity. Ogromna energia, krótki życie." },
+                { n: "LMP (Litowo-Polimerowe)", p: "<0.0005%", d: "Auta Bluecar (Paryż). Wymagają wysokiej temperatury pracy." },
+                { n: "Ni-H2 (Niklowo-Wodorowe)", p: "<0.0001%", d: "Technologia kosmiczna (ISS, Hubble). Wielkie zbiorniki ciśnieniowe." },
+                { n: "Li-S (Litowo-Siarkowe)", p: "<0.00001%", d: "Bardzo lekkie. Drony stratosferyczne (HAPS)." },
+                { n: "Słona woda (Aquion)", p: "<0.0001%", d: "Ekologiczne baterie domowe (firma zbankrutowała, ale instalacje istnieją)." }
+            ],
+            prim: [
+                { n: "Aktywowane wodą (Mg-CuCl)", p: "~0.02%", d: "Kamizelki ratunkowe. Aktywują się po wpadnięciu do morza." },
+                { n: "Termiczne (Molten Salt)", p: "~0.01%", d: "Pociski rakietowe (Javelin). Elektrolit topi się pirotechnicznie w ułamku sekundy." },
+                { n: "Ag-Zn (Pierwotne)", p: "~0.005%", d: "Torpedy i zegarki z wysokiej półki (wysoki prąd)." },
+                { n: "Papierowe (Paper Battery)", p: "<0.001%", d: "RFID, inteligentne etykiety, testy ciążowe z wyświetlaczem." },
+                { n: "Ogniwa Westona/Clarka", p: "<0.0001%", d: "Laboratoryjne wzorce napięcia (rtęć/kadm). Stare pracownie fizyczne." },
+                { n: "Betawoltaiczne (Jądrowe)", p: "<0.00001%", d: "Rozpad trytu/niklu-63. Rozruszniki serca (dawniej), głęboki kosmos." },
+                { n: "RTG (Radioizotopowe)", p: "<0.000001%", d: "Łaziki marsjańskie (Curiosity), stare latarnie morskie w ZSRR." },
+                { n: "Stosy Zamboniego", p: "<0.0000001%", d: "Wysokie napięcie, znikomy prąd. Noktowizory, dzwonek w Oksfordzie (od 1840)." },
+                { n: "Biologiczne (Enzymatyczne)", p: "<0.000001%", d: "Zasilane glukozą lub krwią. Implanty eksperymentalne." }
+            ]
+        };
+
+        // ==================================================
+        // 4. LOGIKA APLIKACJI (UI)
+        // ==================================================
+
+        let currentTechId = "li-ion";
+        let chartInstance = null;
+        let activeFilterCat = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSidebar();
+            renderExoticSection();
+            initChart();
+            loadTech(database.rechargeable[0]); // Start: Li-Ion
+            
+            document.getElementById('searchInput').addEventListener('input', handleSearch);
+            
+            // Uruchomienie silnika piorunów
+            initLightningEngine();
+        });
+
+        function renderSidebar() {
+            const sidebar = document.getElementById('sidebarMenu');
+            sidebar.innerHTML = '';
+
+            const renderGroup = (title, items) => {
+                const header = document.createElement('div');
+                header.className = 'category-header';
+                header.innerText = title;
+                sidebar.appendChild(header);
+
+                items.forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.id = `btn-${item.id}`;
+                    btn.className = `nav-btn ${item.id === currentTechId ? 'active' : ''}`;
+                    btn.innerHTML = `<span>${item.name}</span><span class="share-badge">${item.share}</span>`;
+                    btn.onclick = () => loadTech(item);
+                    sidebar.appendChild(btn);
+                });
+            };
+
+            renderGroup("Ładowalne (Secondary)", database.rechargeable);
+            renderGroup("Nieładowalne (Primary)", database.primary);
+        }
+
+        function renderExoticSection() {
+            const sidebar = document.getElementById('sidebarMenu');
+            
+            const details = document.createElement('details');
+            details.className = 'exotic-zone';
+            
+            const summary = document.createElement('summary');
+            summary.innerHTML = '🌴 Baterie Egzotyczne <span style="margin-left:5px">(<0.1%)</span>';
+            details.appendChild(summary);
+
+            const content = document.createElement('div');
+            content.className = 'exotic-content';
+
+            const renderExoticList = (title, list) => {
+                const header = document.createElement('div');
+                header.className = 'exotic-group-title';
+                header.innerText = title;
+                content.appendChild(header);
+
+                list.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'exotic-item';
+                    div.innerHTML = `
+                        <span class="exotic-perc">${item.p}</span>
+                        <strong>${item.n}</strong>
+                        <span>${item.d}</span>
+                    `;
+                    content.appendChild(div);
+                });
+            };
+
+            renderExoticList("Ładowalne (SECONDARY)", exoticDatabase.sec);
+            renderExoticList("Nieładowalne (PRIMARY)", exoticDatabase.prim);
+
+            details.appendChild(content);
+            sidebar.appendChild(details);
+        }
+
+        function loadTech(techData) {
+            currentTechId = techData.id;
+            activeFilterCat = null; 
+
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${techData.id}`).classList.add('active');
+
+            const mainContent = document.getElementById('mainContentArea');
+            mainContent.classList.remove('animate-enter');
+            void mainContent.offsetWidth; 
+            mainContent.classList.add('animate-enter');
+
+            document.getElementById('techTitle').innerText = techData.name;
+            document.getElementById('techShare').innerText = techData.share;
+            document.getElementById('techDescription').innerText = techData.desc;
+            document.getElementById('techScience').innerText = techData.science;
+            
+            const badge = document.getElementById('techTypeBadge');
+            if(techData.type === "SEC") {
+                badge.innerText = "ŁADOWALNA";
+                badge.className = "tech-tag tag-sec";
+            } else {
+                badge.innerText = "JEDNORAZOWA";
+                badge.className = "tech-tag tag-prim";
+            }
+
+            updateChart(techData);
+            renderAppSection(techData);
+        }
+
+        // ==================================================
+        // 5. WYKRES (CHART.JS)
+        // ==================================================
+
+        function initChart() {
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
+            
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Poziom Stresu / Ryzyko Degradacji',
+                        data: [],
+                        borderColor: 'blue',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear', min: 0, max: 100,
+                            title: { display: true, text: 'Poziom Naładowania / Pozostała Pojemność [%]', color: '#e2e8f0' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y: {
+                            min: 0, max: 10.5,
+                            title: { display: true, text: 'Degradacja / Ryzyko Uszkodzenia', color: '#e2e8f0' },
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                callback: function(value) {
+                                    if(value === 1) return "Optimum";
+                                    if(value === 9) return "Krytyczne";
+                                    return "";
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#e2e8f0' } },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#cbd5e1',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed.y;
+                                    if(val >= 8) return "Stan KRYTYCZNY (Szybka degradacja)";
+                                    if(val <= 2) return "Stan OPTYMALNY (Zdrowy)";
+                                    return "Stan Umiarkowany";
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart(techData) {
+            chartInstance.data.datasets[0].data = techData.curve;
+            chartInstance.data.datasets[0].borderColor = techData.color;
+            chartInstance.data.datasets[0].backgroundColor = hexToRgbA(techData.color, 0.15);
+            
+            chartInstance.options.scales.x.title.text = techData.type === "SEC" 
+                ? 'Poziom Naładowania (SoC) [%]' 
+                : 'Pozostała Energia (Zużycie) [%]';
+                
+            chartInstance.update();
+        }
+
+        // ==================================================
+        // 6. SEKCJA "GDZIE WYSTĘPUJE"
+        // ==================================================
+
+        function renderAppSection(techData, highlightText = null) {
+            const filterContainer = document.getElementById('categoryFilters');
+            filterContainer.innerHTML = '';
+
+            const availableCatIds = new Set(techData.apps.map(a => a.c.toString()));
+
+            Object.keys(CATEGORIES).forEach(catId => {
+                const btn = document.createElement('button');
+                const isAvailable = availableCatIds.has(catId);
+                
+                btn.className = `filter-btn ${activeFilterCat === catId ? 'active' : ''} ${!isAvailable ? 'dimmed' : ''}`;
+                btn.innerText = CATEGORIES[catId].split('(')[0].split('/')[0].trim();
+                btn.title = CATEGORIES[catId];
+
+                if (isAvailable) {
+                    btn.onclick = () => {
+                        activeFilterCat = (activeFilterCat === catId) ? null : catId;
+                        renderAppList(techData, highlightText);
+                        renderAppSection(techData, highlightText);
+                    };
+                }
+                filterContainer.appendChild(btn);
+            });
+
+            renderAppList(techData, highlightText);
+        }
+
+        function renderAppList(techData, highlightText) {
+            const listContainer = document.getElementById('appList');
+            listContainer.innerHTML = '';
+
+            const filteredApps = techData.apps.filter(app => {
+                if (activeFilterCat && app.c.toString() !== activeFilterCat) return false;
+                return true;
+            });
+
+            if (filteredApps.length === 0) {
+                listContainer.innerHTML = '<div style="color:#94a3b8; padding:10px;">Wybierz inną kategorię.</div>';
+                return;
+            }
+
+            filteredApps.forEach(app => {
+                let isMatch = false;
+                if(highlightText) {
+                    const textToCheck = (CATEGORIES[app.c] + app.d + app.e).toLowerCase();
+                    if(textToCheck.includes(highlightText)) isMatch = true;
+                    if(!activeFilterCat && !isMatch) return; 
+                }
+
+                const item = document.createElement('div');
+                item.className = `app-item ${isMatch ? 'highlight' : ''}`;
+                item.innerHTML = `
+                    <div>
+                        <div class="app-cat">${CATEGORIES[app.c]}</div>
+                        <div class="app-role">${app.role}</div>
+                    </div>
+                    <div>
+                        <div class="app-details">${app.d}</div>
+                        <span class="app-examples">Przykłady: ${app.e}</span>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function resetFilters() {
+            activeFilterCat = null;
+            const currentTech = getTechById(currentTechId);
+            renderAppSection(currentTech);
+        }
+
+        function handleSearch(e) {
+            const term = e.target.value.toLowerCase();
+            if(term.length < 2) {
+                if(term.length === 0) resetFilters();
+                return;
+            }
+
+            let foundTech = null;
+            let foundCatId = null;
+            const allTechs = [...database.rechargeable, ...database.primary];
+
+            for (const tech of allTechs) {
+                const match = tech.apps.find(app => 
+                    app.e.toLowerCase().includes(term) || 
+                    app.d.toLowerCase().includes(term) ||
+                    CATEGORIES[app.c].toLowerCase().includes(term)
+                );
+
+                if(match) {
+                    foundTech = tech;
+                    foundCatId = match.c.toString();
+                    break;
+                }
+            }
+
+            if(foundTech) {
+                if(foundTech.id !== currentTechId) {
+                    loadTech(foundTech);
+                }
+                activeFilterCat = foundCatId;
+                renderAppSection(foundTech, term);
+            }
+        }
+
+        function getTechById(id) {
+            return [...database.rechargeable, ...database.primary].find(t => t.id === id);
+        }
+
+        function hexToRgbA(hex, alpha){
+            let c;
+            if(/^#([A-Fa-f0-9]{3}){1,2}$/.test(hex)){
+                c= hex.substring(1).split('');
+                if(c.length== 3){ c= [c[0], c[0], c[1], c[1], c[2], c[2]]; }
+                c= '0x'+c.join('');
+                return 'rgba('+[(c>>16)&255, (c>>8)&255, c&255].join(',')+','+alpha+')';
+            }
+            return 'rgba(0,0,0,'+alpha+')';
+        }
+
+        // ==================================================
+        // 7. ZAAWANSOWANY SILNIK PIORUNÓW (CANVAS)
+        // ==================================================
+        
+        function initLightningEngine() {
+            const canvas = document.getElementById('stormCanvas');
+            const ctx = canvas.getContext('2d');
+            let w, h;
+            let bolts = [];
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            // Klasa pojedynczego pioruna
+            class Bolt {
+                constructor() {
+                    // Losowanie strony: 0 = lewa, 1 = prawa
+                    this.side = Math.random() < 0.5 ? 'left' : 'right';
+                    
+                    // Punkt startowy (losowa wysokość na krawędzi)
+                    this.x = this.side === 'left' ? 0 : w;
+                    this.y = Math.random() * (h * 0.8); // Nie za nisko
+
+                    // Siła pioruna (0.3 do 1.0) - wpływa na jasność i grubość
+                    this.intensity = 0.3 + Math.random() * 0.8;
+                    
+                    // Czas życia (fade out)
+                    this.life = 1.0;
+                    this.decay = 0.03 + Math.random() * 0.04; // Szybkość zanikania
+
+                    // Generowanie ścieżki
+                    this.segments = this.generatePath(this.x, this.y);
+                }
+
+                generatePath(startX, startY) {
+                    let segments = [];
+                    let currX = startX;
+                    let currY = startY;
+                    
+                    // Kierunek docelowy: środek ekranu z odchyleniem
+                    let targetX = this.side === 'left' ? (w * 0.3 + Math.random() * w * 0.2) : (w * 0.5 + Math.random() * w * 0.2);
+                    let targetY = startY + Math.random() * (h * 0.5); // Zawsze trochę w dół
+
+                    let steps = 20 + Math.floor(Math.random() * 20); // Ilość załamań
+                    let dx = (targetX - startX) / steps;
+                    let dy = (targetY - startY) / steps;
+
+                    for (let i = 0; i < steps; i++) {
+                        // Jitter (losowe odchylenie)
+                        let jitterX = (Math.random() - 0.5) * 60; 
+                        let jitterY = (Math.random() - 0.5) * 60;
+                        
+                        let nextX = currX + dx + jitterX;
+                        let nextY = currY + dy + jitterY;
+
+                        segments.push({x1: currX, y1: currY, x2: nextX, y2: nextY});
+
+                        // Szansa na rozgałęzienie (branching) - tylko dla silnych piorunów
+                        if (this.intensity > 0.6 && Math.random() < 0.3) {
+                            segments.push({
+                                branch: true,
+                                x1: currX, 
+                                y1: currY, 
+                                x2: currX + (Math.random()-0.5)*100, 
+                                y2: currY + Math.random()*100,
+                                life: 1.0
+                            });
+                        }
+
+                        currX = nextX;
+                        currY = nextY;
+                    }
+                    return segments;
+                }
+
+                draw() {
+                    // Jeśli martwy, nie rysuj
+                    if (this.life <= 0) return;
+
+                    // Obliczanie przezroczystości w oparciu o życie i intensywność
+                    // Silniejsze pioruny są bielsze i dłużej widoczne
+                    const alpha = this.life * this.intensity; 
+
+                    ctx.beginPath();
+                    
+                    // Styl dla głównego rdzenia (Czysta biel)
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.lineWidth = 1 + (this.intensity * 2); // Grubość zależna od siły
+                    
+                    // Glow (Poświata) - im silniejszy piorun, tym większy glow
+                    // Uwaga: ShadowBlur jest kosztowny wydajnościowo, używamy oszczędnie
+                    if(this.intensity > 0.8) {
+                        ctx.shadowBlur = 15;
+                        ctx.shadowColor = "rgba(255, 255, 255, 0.8)";
+                    } else {
+                        ctx.shadowBlur = 0;
+                    }
+
+                    this.segments.forEach(seg => {
+                        if (seg.branch) {
+                            // Rysowanie gałęzi (cieńsze)
+                            ctx.moveTo(seg.x1, seg.y1);
+                            ctx.lineTo(seg.x2, seg.y2);
+                        } else {
+                            // Główna wiązka
+                            ctx.moveTo(seg.x1, seg.y1);
+                            ctx.lineTo(seg.x2, seg.y2);
+                        }
+                    });
+
+                    ctx.stroke();
+                    ctx.shadowBlur = 0; // Reset dla wydajności
+
+                    // Aktualizacja życia
+                    this.life -= this.decay;
+                }
+            }
+
+            function loop() {
+                // Czyszczenie canvasu (zachowanie przezroczystości)
+                ctx.clearRect(0, 0, w, h);
+
+                // Szansa na nowy piorun w każdej klatce (~2% szansy na klatkę przy 60fps = ~1 na sekundę, ale losowo)
+                if (Math.random() < 0.005) {
+                    bolts.push(new Bolt());
+                }
+
+                // Rysowanie i czyszczenie martwych
+                for (let i = bolts.length - 1; i >= 0; i--) {
+                    bolts[i].draw();
+                    if (bolts[i].life <= 0) {
+                        bolts.splice(i, 1);
+                    }
+                }
+
+                requestAnimationFrame(loop);
+            }
+
+            loop();
+        }
+
+    </script>
+</body>
+</html>
